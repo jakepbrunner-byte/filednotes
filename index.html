@@ -1,0 +1,1532 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <title>Landscape Field Notes - OneNote Sync</title>
+  
+  <!-- Apple Web App Metas for native iPhone feel -->
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="FieldNotes">
+  
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            maint: {
+              50: '#ecfdf5',
+              100: '#d1fae5',
+              500: '#10b981',
+              600: '#059669',
+              700: '#047857',
+              800: '#065f46',
+              900: '#064e3b',
+            },
+            work: {
+              50: '#f0f9ff',
+              100: '#e0f2fe',
+              500: '#0ea5e9',
+              600: '#0284c7',
+              700: '#0369a1',
+              800: '#075985',
+              900: '#0c4a6e',
+            },
+            personal: {
+              50: '#fffbeb',
+              100: '#fef3c7',
+              500: '#f59e0b',
+              600: '#d97706',
+              700: '#b45309',
+              800: '#92400e',
+              900: '#78350f',
+            }
+          }
+        }
+      }
+    };
+  </script>
+  
+  <!-- Phosphor Icons -->
+  <script src="https://unpkg.com/@phosphor-icons/web"></script>
+  <style>
+    /* iOS Momentum Scrolling & safe area paddings */
+    body {
+      -webkit-tap-highlight-color: transparent;
+      padding-top: env(safe-area-inset-top);
+      padding-bottom: env(safe-area-inset-bottom);
+    }
+    
+    /* Pulse glow animation for recording mode */
+    @keyframes pulse-ring {
+      0% { transform: scale(0.96); box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.7); }
+      70% { transform: scale(1.02); box-shadow: 0 0 0 20px rgba(239, 68, 68, 0); }
+      100% { transform: scale(0.96); box-shadow: 0 0 0 0 rgba(239, 68, 68, 0); }
+    }
+    .animate-recording {
+      animation: pulse-ring 1.8s infinite cubic-bezier(0.45, 0, 0.55, 1);
+    }
+  </style>
+</head>
+<body class="bg-slate-100 dark:bg-slate-950 text-slate-900 dark:text-slate-100 min-h-screen flex flex-col font-sans transition-colors duration-200">
+
+  <!-- TOP APP BAR -->
+  <header class="sticky top-0 z-30 bg-white/90 dark:bg-slate-900/90 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 px-4 py-3 shadow-sm">
+    <div class="max-w-2xl mx-auto flex items-center justify-between">
+      <div class="flex items-center space-x-2">
+        <div class="w-8 h-8 rounded-lg bg-emerald-600 flex items-center justify-center text-white shadow-sm">
+          <i class="ph-bold ph-tree text-lg"></i>
+        </div>
+        <div>
+          <h1 class="text-base font-bold leading-none tracking-tight">Field Notes Pro</h1>
+          <p class="text-xs text-slate-500 dark:text-slate-400 font-medium">Landscape Account Manager</p>
+        </div>
+      </div>
+      
+      <!-- Date Display & Dark Mode Toggle -->
+      <div class="flex items-center space-x-2">
+        <button id="themeToggle" class="p-2 rounded-lg text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 transition" title="Toggle Theme">
+          <i id="themeIcon" class="ph-bold ph-moon text-lg"></i>
+        </button>
+        <!-- Raw Text Editor Trigger -->
+        <button onclick="openRawEditorModal()" class="flex items-center space-x-1.5 px-3 py-1.5 bg-slate-800 hover:bg-slate-700 dark:bg-slate-800 dark:hover:bg-slate-700 text-white rounded-lg text-xs font-semibold shadow-sm transition active:scale-95" title="Directly edit raw text lines">
+          <i class="ph-bold ph-pencil-simple-line text-sm"></i>
+          <span>Edit Raw</span>
+        </button>
+        <!-- Import DailyNotes.txt button -->
+        <input type="file" id="fileImportInput" accept=".txt,text/plain" class="hidden" onchange="handleFileImport(event)" />
+        <button onclick="triggerFilePicker()" class="flex items-center space-x-1.5 px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-semibold shadow-sm transition active:scale-95" title="Import DailyNotes.txt from iCloud">
+          <i class="ph-bold ph-file-arrow-up text-sm"></i>
+          <span class="hidden sm:inline">Import</span>
+          <span>DailyNotes</span>
+        </button>
+        <button onclick="openOneNoteModal()" class="flex items-center space-x-1.5 px-3 py-1.5 bg-purple-700 hover:bg-purple-800 text-white rounded-lg text-xs font-semibold shadow-sm transition active:scale-95">
+          <i class="ph-bold ph-notebook text-sm"></i>
+          <span>OneNote</span>
+        </button>
+        <!-- Download HTML App Button -->
+        <button onclick="downloadSelfHtmlApp()" class="p-2 rounded-lg bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition" title="Download standalone HTML app file">
+          <i class="ph-bold ph-download-simple text-base"></i>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- MAIN SCROLLABLE CONTENT -->
+  <main class="flex-1 max-w-2xl w-full mx-auto px-4 py-4 space-y-4 pb-28">
+
+    <!-- 1. DRIVING MODE: GIANT HANDS-FREE VOICE RECORDER -->
+    <section class="bg-white dark:bg-slate-900 rounded-3xl p-5 border border-slate-200 dark:border-slate-800 shadow-md">
+      <div class="flex items-center justify-between mb-3">
+        <div class="flex items-center space-x-2">
+          <span class="px-2 py-0.5 rounded-full text-[11px] font-bold tracking-wider uppercase bg-emerald-100 dark:bg-emerald-950/80 text-emerald-800 dark:text-emerald-300">
+            Driving Mode
+          </span>
+          <span class="text-xs text-slate-400">Verbal stop: <strong>"Log note"</strong></span>
+        </div>
+        <div id="micIndicator" class="h-2.5 w-2.5 rounded-full bg-slate-300 dark:bg-slate-700"></div>
+      </div>
+
+      <!-- Giant Touch Target Button -->
+      <button id="giantRecordBtn" class="w-full relative py-7 px-6 rounded-2xl border-2 transition-all duration-300 flex flex-col items-center justify-center text-center select-none cursor-pointer bg-slate-50 dark:bg-slate-800/60 border-slate-300 dark:border-slate-700 active:scale-[0.98]">
+        <div id="recordIconWrap" class="w-16 h-16 rounded-full bg-emerald-600 text-white flex items-center justify-center mb-2 shadow-md transition-all duration-300">
+          <i id="recordIcon" class="ph-fill ph-microphone text-3xl"></i>
+        </div>
+        <h2 id="recordStatusTitle" class="text-lg font-bold text-slate-800 dark:text-slate-100 tracking-tight">Tap to Record</h2>
+        <p id="recordStatusSub" class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+          Speak your note & say <span class="text-emerald-600 dark:text-emerald-400 font-semibold underline decoration-dotted">"Log note"</span> or tap to save
+        </p>
+
+        <!-- Live transcript preview banner (hidden until recording) -->
+        <div id="liveTranscriptBox" class="mt-3 w-full bg-slate-200/80 dark:bg-slate-950/80 rounded-xl p-2.5 text-xs text-slate-700 dark:text-slate-300 italic hidden border border-slate-300/60 dark:border-slate-800">
+          <span class="font-semibold text-slate-500">Live: </span>
+          <span id="liveTranscriptText">Listening for landscape issues or tasks...</span>
+        </div>
+      </button>
+
+      <!-- 2. QUICK-ADD TYPING BAR (WALKING / PARKED MODE) -->
+      <div class="mt-4 pt-4 border-t border-slate-100 dark:border-slate-800">
+        <label for="typedNoteInput" class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1.5 flex items-center justify-between">
+          <span>Walking or Parked? Type a Quick Note:</span>
+          <span class="text-[11px] font-normal text-slate-400">Auto-sorts on Enter</span>
+        </label>
+        <form id="quickAddForm" class="flex gap-2" onsubmit="handleQuickTypeSubmit(event)">
+          <div class="relative flex-1">
+            <input 
+              type="text" 
+              id="typedNoteInput" 
+              placeholder="e.g., Broken head on zone 4 north bed or call Dave about mulch..." 
+              class="w-full px-3.5 py-2.5 text-sm rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500 dark:focus:ring-emerald-400"
+            />
+          </div>
+          <button type="submit" class="px-4 py-2.5 bg-slate-900 hover:bg-black dark:bg-emerald-600 dark:hover:bg-emerald-500 text-white font-medium text-sm rounded-xl shadow-sm transition active:scale-95 flex items-center space-x-1.5 shrink-0">
+            <i class="ph-bold ph-plus text-sm"></i>
+            <span>Add</span>
+          </button>
+        </form>
+      </div>
+    </section>
+
+    <!-- DATE NAVIGATION & ONE-NOTE QUICK ACTIONS BAR -->
+    <div class="flex flex-wrap items-center justify-between gap-2 bg-white dark:bg-slate-900 p-3 rounded-2xl border border-slate-200 dark:border-slate-800">
+      <div class="flex items-center space-x-2">
+        <button onclick="changeDay(-1)" class="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-400 transition" title="Previous Day">
+          <i class="ph-bold ph-caret-left"></i>
+        </button>
+        <div class="flex items-center space-x-1.5 text-sm font-semibold">
+          <i class="ph-bold ph-calendar text-emerald-600 dark:text-emerald-400"></i>
+          <span id="currentDateDisplay">Today</span>
+        </div>
+        <button onclick="changeDay(1)" class="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-400 transition" title="Next Day">
+          <i class="ph-bold ph-caret-right"></i>
+        </button>
+        <button onclick="goToToday()" id="todayJumpBtn" class="text-xs text-emerald-600 dark:text-emerald-400 font-semibold underline hidden">
+          Back to Today
+        </button>
+      </div>
+
+      <div class="flex items-center space-x-2">
+        <button onclick="copyDayToOneNote()" class="flex items-center space-x-1.5 px-3 py-1.5 bg-purple-100 dark:bg-purple-950/70 text-purple-700 dark:text-purple-300 hover:bg-purple-200 rounded-lg text-xs font-semibold transition active:scale-95">
+          <i class="ph-bold ph-copy text-sm"></i>
+          <span>Copy for OneNote</span>
+        </button>
+        <button onclick="emailDayDigest()" class="p-1.5 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 rounded-lg text-xs font-semibold transition" title="Email Daily Digest">
+          <i class="ph-bold ph-envelope-simple text-base"></i>
+        </button>
+      </div>
+    </div>
+
+    <!-- 3. INTERACTIVE CATEGORIZED NOTES FEED (WALKING INSPECTION) -->
+    <div id="notesContainer" class="space-y-4">
+      
+      <!-- Work Maintenance Section (Site Conditions) -->
+      <div class="bg-white dark:bg-slate-900 rounded-2xl p-4 border-l-4 border-l-emerald-500 border border-slate-200 dark:border-slate-800 shadow-sm">
+        <div class="flex items-center justify-between mb-3">
+          <div class="flex items-center space-x-2">
+            <span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
+            <h3 class="text-sm font-bold text-slate-900 dark:text-slate-100">Work Maintenance (Site Issues)</h3>
+          </div>
+          <span id="countMaint" class="text-xs font-semibold px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/80 text-emerald-700 dark:text-emerald-300">0</span>
+        </div>
+        <div id="listMaint" class="space-y-2.5">
+          <!-- Rendered dynamically -->
+        </div>
+      </div>
+
+      <!-- Work Other Section (Office, Client & Crew) -->
+      <div class="bg-white dark:bg-slate-900 rounded-2xl p-4 border-l-4 border-l-sky-500 border border-slate-200 dark:border-slate-800 shadow-sm">
+        <div class="flex items-center justify-between mb-3">
+          <div class="flex items-center space-x-2">
+            <span class="w-2.5 h-2.5 rounded-full bg-sky-500"></span>
+            <h3 class="text-sm font-bold text-slate-900 dark:text-slate-100">Work Other (Office & Follow-Ups)</h3>
+          </div>
+          <span id="countWork" class="text-xs font-semibold px-2 py-0.5 rounded-full bg-sky-50 dark:bg-sky-950/80 text-sky-700 dark:text-sky-300">0</span>
+        </div>
+        <div id="listWork" class="space-y-2.5">
+          <!-- Rendered dynamically -->
+        </div>
+      </div>
+
+      <!-- Personal Section -->
+      <div class="bg-white dark:bg-slate-900 rounded-2xl p-4 border-l-4 border-l-amber-500 border border-slate-200 dark:border-slate-800 shadow-sm">
+        <div class="flex items-center justify-between mb-3">
+          <div class="flex items-center space-x-2">
+            <span class="w-2.5 h-2.5 rounded-full bg-amber-500"></span>
+            <h3 class="text-sm font-bold text-slate-900 dark:text-slate-100">Personal Affairs</h3>
+          </div>
+          <span id="countPersonal" class="text-xs font-semibold px-2 py-0.5 rounded-full bg-amber-50 dark:bg-amber-950/80 text-amber-700 dark:text-amber-300">0</span>
+        </div>
+        <div id="listPersonal" class="space-y-2.5">
+          <!-- Rendered dynamically -->
+        </div>
+      </div>
+
+    </div>
+
+    <!-- Empty State helper -->
+    <div id="emptyDayState" class="hidden text-center py-10 px-4 bg-white dark:bg-slate-900 rounded-2xl border border-dashed border-slate-300 dark:border-slate-800 space-y-3">
+      <i class="ph-bold ph-notebook text-4xl text-slate-300 dark:text-slate-700"></i>
+      <div>
+        <p class="text-sm font-semibold text-slate-700 dark:text-slate-300">No notes recorded for this date.</p>
+        <p class="text-xs text-slate-400 mt-1">Tap the large button above while driving, type a note, or import your voice log from iCloud.</p>
+      </div>
+      <div>
+        <button onclick="triggerFilePicker()" class="inline-flex items-center space-x-2 px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl shadow-sm transition active:scale-95">
+          <i class="ph-bold ph-file-arrow-up text-base"></i>
+          <span>Import DailyNotes.txt</span>
+        </button>
+      </div>
+    </div>
+
+  </main>
+
+  <!-- POST-IMPORT CONFIRMATION & CLEAR FILE MODAL -->
+  <div id="postImportModal" class="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm hidden items-center justify-center p-4">
+    <div class="bg-white dark:bg-slate-900 rounded-3xl max-w-sm w-full p-5 border border-slate-200 dark:border-slate-800 shadow-2xl space-y-4">
+      <div class="text-center space-y-2">
+        <div class="w-12 h-12 mx-auto rounded-full bg-emerald-100 dark:bg-emerald-950/80 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
+          <i class="ph-bold ph-check text-2xl"></i>
+        </div>
+        <h3 id="importModalTitle" class="text-base font-bold text-slate-900 dark:text-slate-100">Notes Imported!</h3>
+        <p id="importModalDesc" class="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+          Your Siri voice notes were categorized and added to today's log.
+        </p>
+      </div>
+      <div class="space-y-2 pt-1">
+        <button onclick="downloadCleanDailyNotesFile()" class="w-full py-2.5 px-4 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl shadow-sm transition active:scale-95">
+          Download Empty DailyNotes.txt
+        </button>
+        <button onclick="closePostImportModal()" class="w-full py-2 px-4 text-xs font-semibold text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl transition">
+          Keep File & Close
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- FULL RAW BUFFER EDITOR MODAL (ALL DATES & ENTRIES WITH SEARCH) -->
+  <div id="rawEditorModal" class="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm hidden items-center justify-center p-4">
+    <div class="bg-white dark:bg-slate-900 rounded-3xl max-w-xl w-full p-5 border border-slate-200 dark:border-slate-800 shadow-2xl flex flex-col max-h-[90vh]">
+      <div class="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3 mb-3">
+        <div class="flex items-center space-x-2">
+          <div class="w-8 h-8 rounded-lg bg-slate-800 dark:bg-slate-700 text-emerald-400 flex items-center justify-center shadow-sm">
+            <i class="ph-bold ph-note-pencil text-lg"></i>
+          </div>
+          <div>
+            <h3 class="font-bold text-sm sm:text-base text-slate-900 dark:text-slate-100">All Notes Raw Buffer</h3>
+            <p class="text-[11px] text-slate-400">Directly edit, delete, or clean up any past or current notes</p>
+          </div>
+        </div>
+        <button onclick="closeRawEditorModal()" class="p-1 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200">
+          <i class="ph-bold ph-x text-lg"></i>
+        </button>
+      </div>
+
+      <div class="text-xs text-slate-500 dark:text-slate-400 mb-2">
+        Each line can be <code class="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 font-mono text-[11px]">Time - Note</code> or date header <code class="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 font-mono text-[11px]">=== Date ===</code>:
+      </div>
+
+      <!-- SEARCH TOOLBAR -->
+      <div class="flex items-center gap-2 mb-3 bg-slate-100 dark:bg-slate-800/80 p-1.5 rounded-xl border border-slate-200 dark:border-slate-700">
+        <div class="relative flex-1">
+          <i class="ph-bold ph-magnifying-glass absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400 text-sm"></i>
+          <input 
+            type="text" 
+            id="rawSearchInput" 
+            placeholder="Search notes (e.g. valve, curb, mulch)..." 
+            class="w-full pl-8 pr-2 py-1.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg text-xs text-slate-900 dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-emerald-500"
+          />
+        </div>
+        <span id="searchCounter" class="text-[11px] font-semibold text-slate-500 dark:text-slate-400 px-1 whitespace-nowrap">0 of 0</span>
+        <div class="flex items-center space-x-1">
+          <button type="button" id="btnSearchPrev" class="p-1.5 bg-white dark:bg-slate-900 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 rounded-lg border border-slate-200 dark:border-slate-700 transition" title="Previous Match">
+            <i class="ph-bold ph-caret-up text-xs"></i>
+          </button>
+          <button type="button" id="btnSearchNext" class="p-1.5 bg-white dark:bg-slate-900 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 rounded-lg border border-slate-200 dark:border-slate-700 transition" title="Next Match">
+            <i class="ph-bold ph-caret-down text-xs"></i>
+          </button>
+        </div>
+      </div>
+
+      <!-- TEXT AREA -->
+      <div class="flex-1 min-h-[240px] relative mb-3">
+        <textarea id="rawBufferTextarea" class="w-full h-full min-h-[240px] p-3 text-xs sm:text-sm font-mono rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-500 leading-relaxed resize-none"></textarea>
+      </div>
+
+      <div class="flex items-center justify-between pt-2 border-t border-slate-100 dark:border-slate-800 gap-2">
+        <button onclick="clearAllBufferPrompt()" class="px-3 py-2 text-xs font-semibold rounded-xl text-red-500 hover:bg-red-50 dark:hover:bg-red-950/40 transition">
+          Clear Buffer
+        </button>
+        <div class="flex items-center space-x-2">
+          <button onclick="closeRawEditorModal()" class="px-4 py-2 text-xs font-semibold rounded-xl text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
+            Cancel
+          </button>
+          <button onclick="saveAndApplyRawBuffer()" class="px-5 py-2 text-xs font-semibold rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm transition active:scale-95 flex items-center space-x-1.5">
+            <i class="ph-bold ph-check text-sm"></i>
+            <span>Save & Apply</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- TOAST NOTIFICATION BANNER -->
+  <div id="toast" class="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 bg-slate-900 text-white text-xs font-semibold py-2.5 px-4 rounded-xl shadow-xl flex items-center space-x-2 transition-all duration-300 opacity-0 pointer-events-none translate-y-4">
+    <i id="toastIcon" class="ph-bold ph-check-circle text-emerald-400 text-base"></i>
+    <span id="toastMsg">Action complete</span>
+  </div>
+
+  <!-- ONENOTE DESK SYNC MODAL -->
+  <div id="onenoteModal" class="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm hidden items-center justify-center p-4">
+    <div class="bg-white dark:bg-slate-900 rounded-3xl max-w-lg w-full p-5 border border-slate-200 dark:border-slate-800 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
+        <div class="flex items-center space-x-2">
+          <div class="w-7 h-7 rounded-lg bg-purple-700 text-white flex items-center justify-center">
+            <i class="ph-bold ph-notebook text-sm"></i>
+          </div>
+          <h3 class="font-bold text-base text-slate-900 dark:text-slate-100">Send Today to OneNote</h3>
+        </div>
+        <button onclick="closeOneNoteModal()" class="p-1 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200">
+          <i class="ph-bold ph-x text-lg"></i>
+        </button>
+      </div>
+
+      <p class="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
+        Here is your formatted daily checklist ready for your office desktop. Copy it directly, email it to your OneNote inbox (<strong>me@onenote.com</strong>), or paste it straight into your daily to-do page.
+      </p>
+
+      <!-- Pre-formatted text area preview -->
+      <div class="relative">
+        <textarea id="onenoteDigestPreview" readonly class="w-full h-48 bg-slate-50 dark:bg-slate-950 font-mono text-xs p-3 rounded-xl border border-slate-200 dark:border-slate-800 text-slate-800 dark:text-slate-200 focus:outline-none select-all"></textarea>
+      </div>
+
+      <!-- Action buttons -->
+      <div class="grid grid-cols-2 gap-2 pt-1">
+        <button onclick="copyModalDigest()" class="w-full py-2.5 px-3 bg-purple-700 hover:bg-purple-800 text-white rounded-xl text-xs font-semibold flex items-center justify-center space-x-1.5 transition active:scale-95 shadow-sm">
+          <i class="ph-bold ph-copy text-sm"></i>
+          <span>Copy for OneNote</span>
+        </button>
+        <button onclick="emailDayDigest()" class="w-full py-2.5 px-3 bg-slate-800 dark:bg-slate-700 hover:bg-slate-900 text-white rounded-xl text-xs font-semibold flex items-center justify-center space-x-1.5 transition active:scale-95">
+          <i class="ph-bold ph-paper-plane-tilt text-sm"></i>
+          <span>Email to me@onenote.com</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- INLINE NOTE EDIT MODAL (FOR WALKING SITE VISITS) -->
+  <div id="editNoteModal" class="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm hidden items-center justify-center p-4">
+    <div class="bg-white dark:bg-slate-900 rounded-3xl max-w-md w-full p-5 border border-slate-200 dark:border-slate-800 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-2">
+        <h3 class="font-bold text-sm text-slate-900 dark:text-slate-100">Edit Note Details</h3>
+        <button onclick="closeEditModal()" class="p-1 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200">
+          <i class="ph-bold ph-x text-lg"></i>
+        </button>
+      </div>
+
+      <input type="hidden" id="editNoteId">
+      
+      <div>
+        <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">Note Content</label>
+        <textarea id="editNoteText" rows="3" class="w-full text-sm p-3 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-500"></textarea>
+      </div>
+
+      <div>
+        <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1.5">Category</label>
+        <div class="grid grid-cols-3 gap-2">
+          <button type="button" onclick="setEditCategory('maint')" id="catBtnMaint" class="py-2 text-xs font-semibold rounded-lg border border-emerald-500/50 bg-emerald-50 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300">
+            🌿 Maintenance
+          </button>
+          <button type="button" onclick="setEditCategory('work')" id="catBtnWork" class="py-2 text-xs font-semibold rounded-lg border border-sky-500/50 bg-sky-50 text-sky-700 dark:bg-sky-950 dark:text-sky-300">
+            📋 Work Other
+          </button>
+          <button type="button" onclick="setEditCategory('personal')" id="catBtnPersonal" class="py-2 text-xs font-semibold rounded-lg border border-amber-500/50 bg-amber-50 text-amber-700 dark:bg-amber-950 dark:text-amber-300">
+            🏠 Personal
+          </button>
+        </div>
+      </div>
+
+      <div class="flex justify-end space-x-2 pt-2">
+        <button onclick="closeEditModal()" class="px-4 py-2 text-xs font-semibold rounded-xl text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800">
+          Cancel
+        </button>
+        <button onclick="saveNoteEdit()" class="px-5 py-2 text-xs font-semibold rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm">
+          Save Changes
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- APPLICATION JAVASCRIPT LOGIC -->
+  <script>
+    /* -------------------------------------------------------------
+1. DATA STRUCTURE & INITIALIZATION
+    -------------------------------------------------------------- */
+    const STORAGE_KEY = 'landscape_field_notes_v1';
+    const HASH_KEY = 'landscape_imported_hashes_v1';
+    let currentDateKey = getFormattedDateKey(new Date());
+    let currentViewingDate = new Date();
+    let notesData = loadNotes();
+    let importedHashes = loadImportedHashes();
+
+    function loadImportedHashes() {
+      const stored = localStorage.getItem(HASH_KEY);
+      if (stored) {
+        try {
+          return JSON.parse(stored);
+        } catch (e) {
+          return [];
+        }
+      }
+      return [];
+    }
+
+    function saveImportedHashes() {
+      localStorage.setItem(HASH_KEY, JSON.stringify(importedHashes));
+    }
+
+    function loadNotes() {
+      const stored = localStorage.getItem(STORAGE_KEY);
+      if (stored) {
+        try {
+          return JSON.parse(stored);
+        } catch (e) {
+          console.error("Storage parse error", e);
+        }
+      }
+      
+      const today = getFormattedDateKey(new Date());
+      const initial = {};
+      initial[today] = [];
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(initial));
+      return initial;
+    }
+
+    function saveNotes() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(notesData));
+      renderCurrentDayNotes();
+    }
+
+    function getFormattedDateKey(d) {
+      const year = d.getFullYear();
+      const month = String(d.getMonth() + 1).padStart(2, '0');
+      const day = String(d.getDate()).padStart(2, '0');
+      return `${year}-${month}-${day}`;
+    }
+
+    function getFormattedDateReadable(d) {
+      const todayKey = getFormattedDateKey(new Date());
+      const checkKey = getFormattedDateKey(d);
+      if (todayKey === checkKey) return 'Today, ' + d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+      return d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
+    }
+
+    function getCurrentTimeDisplay() {
+      return new Date().toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true });
+    }
+
+    /* -------------------------------------------------------------
+2. COMMERCIAL LANDSCAPE & WORK INTELLIGENT CLASSIFIER
+    -------------------------------------------------------------- */
+    const MAINT_KEYWORDS = [
+      'prun', 'turf', 'mow', 'irrigation', 'head', 'heads', 'valve', 'backflow', 
+      'leak', 'leaking', 'hydrant', 'boxwood', 'shrub', 'shrubs', 'bush', 'mulch', 
+      'bed', 'beds', 'edging', 'dead', 'tree', 'trees', 'stake', 'staking', 'curb', 
+      'plow', 'salt', 'weed', 'weeds', 'drainage', 'swale', 'rip rap', 'wash out', 
+      'leaves', 'blowing', 'arborvitae', 'annuals', 'fertilizer', 'pre emergent', 
+      'aerat', 'overseed', 'scalping', 'gutter', 'drain', 'paver', 'erosion', 'rotator'
+    ];
+
+    const WORK_KEYWORDS = [
+      'call', 'email', 'proposal', 'quote', 'bid', 'invoice', 'po', 'purchase order', 
+      'vendor', 'sub', 'subcontractor', 'estimate', 'schedule', 'crew', 'foreman', 
+      'manager', 'meeting', 'contract', 'order', 'materials', 'nursery', 'client', 
+      'property manager', 'office', 'timesheet', 'scope', 'presentation'
+    ];
+
+    const PERSONAL_KEYWORDS = [
+      'pick up', 'grocery', 'milk', 'dry clean', 'dry cleaners', 'dinner', 'kids', 
+      'doctor', 'dentist', 'workout', 'gym', 'weekend', 'wife', 'husband', 'son', 
+      'daughter', 'prescription', 'pharmacy', 'personal', 'lunch with', 'birthday'
+    ];
+
+    function classifyLandscapeNote(text) {
+      const lower = text.toLowerCase();
+
+      let maintScore = 0;
+      MAINT_KEYWORDS.forEach(kw => {
+        if (lower.includes(kw)) maintScore += 2;
+      });
+
+      let workScore = 0;
+      WORK_KEYWORDS.forEach(kw => {
+        if (lower.includes(kw)) workScore += 2;
+      });
+
+      let personalScore = 0;
+      PERSONAL_KEYWORDS.forEach(kw => {
+        if (lower.includes(kw)) personalScore += 2;
+      });
+
+      if (maintScore >= workScore && maintScore >= personalScore && maintScore > 0) {
+        return 'maint';
+      }
+      if (workScore >= personalScore && workScore > 0) {
+        return 'work';
+      }
+      if (personalScore > 0) {
+        return 'personal';
+      }
+
+      return 'maint';
+    }
+
+    /* -------------------------------------------------------------
+3. WEB AUDIO API CHIME (NO EXTERNAL AUDIO FILES)
+    -------------------------------------------------------------- */
+    function playAudioChime(type = 'success') {
+      try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return;
+        const ctx = new AudioCtx();
+        const now = ctx.currentTime;
+        
+        if (type === 'start') {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(587.33, now); // D5
+          gain.gain.setValueAtTime(0.12, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now);
+          osc.stop(now + 0.15);
+        } else {
+          const osc1 = ctx.createOscillator();
+          const osc2 = ctx.createOscillator();
+          const gain = ctx.createGain();
+
+          osc1.type = 'triangle';
+          osc2.type = 'sine';
+
+          osc1.frequency.setValueAtTime(587.33, now); // Note D5
+          osc2.frequency.setValueAtTime(880.00, now + 0.14); // Note A5
+
+          gain.gain.setValueAtTime(0.18, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.38);
+
+          osc1.connect(gain);
+          osc2.connect(gain);
+          gain.connect(ctx.destination);
+
+          osc1.start(now);
+          osc1.stop(now + 0.14);
+          osc2.start(now + 0.14);
+          osc2.stop(now + 0.38);
+        }
+      } catch (err) {
+        console.warn('Audio chime unsupported or blocked', err);
+      }
+    }
+
+    /* -------------------------------------------------------------
+4. SPEECH RECOGNITION (HANDS-FREE DRIVING MODE)
+    -------------------------------------------------------------- */
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    let recognition = null;
+    let isRecording = false;
+    let silenceTimer = null;
+    let accumulatedTranscript = '';
+
+    const giantRecordBtn = document.getElementById('giantRecordBtn');
+    const recordIconWrap = document.getElementById('recordIconWrap');
+    const recordIcon = document.getElementById('recordIcon');
+    const recordStatusTitle = document.getElementById('recordStatusTitle');
+    const recordStatusSub = document.getElementById('recordStatusSub');
+    const liveTranscriptBox = document.getElementById('liveTranscriptBox');
+    const liveTranscriptText = document.getElementById('liveTranscriptText');
+    const micIndicator = document.getElementById('micIndicator');
+
+    if (SpeechRecognition) {
+      recognition = new SpeechRecognition();
+      recognition.continuous = true;
+      recognition.interimResults = true;
+      recognition.lang = 'en-US';
+
+      recognition.onstart = () => {
+        isRecording = true;
+        playAudioChime('start');
+        setUIStateRecording();
+      };
+
+      recognition.onresult = (event) => {
+        resetSilenceTimer();
+
+        let interim = '';
+        let final = '';
+
+        for (let i = event.resultIndex; i < event.results.length; ++i) {
+          const transcript = event.results[i][0].transcript;
+          if (event.results[i].isFinal) {
+            final += transcript;
+          } else {
+            interim += transcript;
+          }
+        }
+
+        const fullCurrentStream = (accumulatedTranscript + ' ' + final + ' ' + interim).trim();
+        liveTranscriptBox.classList.remove('hidden');
+        liveTranscriptText.textContent = fullCurrentStream || 'Listening...';
+
+        const lower = fullCurrentStream.toLowerCase();
+        if (lower.includes('log note') || lower.includes('log notes')) {
+          handleVerbalStopDetected(fullCurrentStream);
+        }
+      };
+
+      recognition.onerror = (event) => {
+        console.warn('Speech recognition error:', event.error);
+        if (event.error === 'not-allowed') {
+          showToast('Microphone access denied in Safari Settings', 'error');
+        }
+        stopRecordingCleanup();
+      };
+
+      recognition.onend = () => {
+        if (isRecording) {
+          finalizeNoteCapture(accumulatedTranscript);
+        }
+        stopRecordingCleanup();
+      };
+    } else {
+      recordStatusSub.innerHTML = 'Speech API not supported in this browser. <span class="underline">Use quick-add typing below</span>.';
+    }
+
+    giantRecordBtn.addEventListener('click', () => {
+      if (!SpeechRecognition) {
+        showToast('Speech Recognition not supported in this browser.', 'error');
+        document.getElementById('typedNoteInput').focus();
+        return;
+      }
+
+      if (!isRecording) {
+        startRecording();
+      } else {
+        finishAndSaveRecording();
+      }
+    });
+
+    function startRecording() {
+      accumulatedTranscript = '';
+      liveTranscriptText.textContent = 'Listening for note...';
+      try {
+        recognition.start();
+        resetSilenceTimer();
+      } catch (e) {
+        console.error(e);
+      }
+    }
+
+    function resetSilenceTimer() {
+      clearTimeout(silenceTimer);
+      silenceTimer = setTimeout(() => {
+        if (isRecording) {
+          finishAndSaveRecording();
+        }
+      }, 4500);
+    }
+
+    function handleVerbalStopDetected(rawText) {
+      clearTimeout(silenceTimer);
+      if (recognition) {
+        try { recognition.stop(); } catch (e) {}
+      }
+
+      let cleaned = rawText
+        .replace(/log\s+notes?/gi, '')
+        .trim();
+
+      finalizeNoteCapture(cleaned);
+      playAudioChime('success');
+      stopRecordingCleanup();
+      showToast('Logged note by voice command!', 'success');
+    }
+
+    function finishAndSaveRecording() {
+      clearTimeout(silenceTimer);
+      if (recognition) {
+        try { recognition.stop(); } catch (e) {}
+      }
+      const rawText = liveTranscriptText.textContent.replace(/^Listening.*$/, '').trim();
+      let cleaned = rawText.replace(/log\s+notes?/gi, '').trim();
+      finalizeNoteCapture(cleaned);
+      playAudioChime('success');
+      stopRecordingCleanup();
+    }
+
+    function finalizeNoteCapture(text) {
+      if (!text || text === 'Listening for note...' || text.length < 2) {
+        return;
+      }
+      
+      const category = classifyLandscapeNote(text);
+      const newEntry = {
+        id: 'note-' + Date.now(),
+        time: getCurrentTimeDisplay(),
+        category: category,
+        text: text.charAt(0).toUpperCase() + text.slice(1),
+        done: false
+      };
+
+      const todayKey = getFormattedDateKey(new Date());
+      if (!notesData[todayKey]) {
+        notesData[todayKey] = [];
+      }
+      notesData[todayKey].unshift(newEntry);
+      saveNotes();
+      
+      if (currentDateKey !== todayKey) {
+        goToToday();
+      }
+    }
+
+    function setUIStateRecording() {
+      giantRecordBtn.classList.remove('bg-slate-50', 'dark:bg-slate-800/60', 'border-slate-300', 'dark:border-slate-700');
+      giantRecordBtn.classList.add('bg-red-50', 'dark:bg-red-950/40', 'border-red-500', 'animate-recording');
+      
+      recordIconWrap.classList.remove('bg-emerald-600');
+      recordIconWrap.classList.add('bg-red-600');
+      recordIcon.className = 'ph-fill ph-stop text-3xl';
+      
+      recordStatusTitle.textContent = 'Listening... Tap or Say "Log Note"';
+      recordStatusTitle.classList.add('text-red-700', 'dark:text-red-400');
+      
+      micIndicator.className = 'h-2.5 w-2.5 rounded-full bg-red-500 animate-ping';
+      liveTranscriptBox.classList.remove('hidden');
+    }
+
+    function stopRecordingCleanup() {
+      isRecording = false;
+      clearTimeout(silenceTimer);
+      
+      giantRecordBtn.classList.remove('bg-red-50', 'dark:bg-red-950/40', 'border-red-500', 'animate-recording');
+      giantRecordBtn.classList.add('bg-slate-50', 'dark:bg-slate-800/60', 'border-slate-300', 'dark:border-slate-700');
+      
+      recordIconWrap.classList.remove('bg-red-600');
+      recordIconWrap.classList.add('bg-emerald-600');
+      recordIcon.className = 'ph-fill ph-microphone text-3xl';
+      
+      recordStatusTitle.textContent = 'Tap to Record';
+      recordStatusTitle.classList.remove('text-red-700', 'dark:text-red-400');
+      
+      micIndicator.className = 'h-2.5 w-2.5 rounded-full bg-slate-300 dark:bg-slate-700';
+      liveTranscriptBox.classList.add('hidden');
+    }
+
+    /* -------------------------------------------------------------
+5. WALKING & PARKED MODE: QUICK TYPING INPUT
+    -------------------------------------------------------------- */
+    function handleQuickTypeSubmit(e) {
+      e.preventDefault();
+      const input = document.getElementById('typedNoteInput');
+      const text = input.value.trim();
+      if (!text) return;
+
+      const category = classifyLandscapeNote(text);
+      const newEntry = {
+        id: 'note-' + Date.now(),
+        time: getCurrentTimeDisplay(),
+        category: category,
+        text: text,
+        done: false
+      };
+
+      const todayKey = getFormattedDateKey(new Date());
+      if (!notesData[todayKey]) {
+        notesData[todayKey] = [];
+      }
+      notesData[todayKey].unshift(newEntry);
+      saveNotes();
+      input.value = '';
+      playAudioChime('success');
+      showToast(`Logged to ${getCategoryLabel(category)}`, 'success');
+
+      if (currentDateKey !== todayKey) {
+        goToToday();
+      }
+    }
+
+    function getCategoryLabel(cat) {
+      if (cat === 'maint') return 'Work Maintenance';
+      if (cat === 'work') return 'Work Other';
+      return 'Personal';
+    }
+
+    /* -------------------------------------------------------------
+6. RENDERING & WALKING INSPECTION CONTROLS
+    -------------------------------------------------------------- */
+    function renderCurrentDayNotes() {
+      const listMaint = document.getElementById('listMaint');
+      const listWork = document.getElementById('listWork');
+      const listPersonal = document.getElementById('listPersonal');
+      const emptyState = document.getElementById('emptyDayState');
+      const container = document.getElementById('notesContainer');
+
+      const dayNotes = notesData[currentDateKey] || [];
+      
+      const maintNotes = dayNotes.filter(n => n.category === 'maint');
+      const workNotes = dayNotes.filter(n => n.category === 'work');
+      const personalNotes = dayNotes.filter(n => n.category === 'personal');
+
+      document.getElementById('countMaint').textContent = maintNotes.length;
+      document.getElementById('countWork').textContent = workNotes.length;
+      document.getElementById('countPersonal').textContent = personalNotes.length;
+
+      if (dayNotes.length === 0) {
+        container.classList.add('hidden');
+        emptyState.classList.remove('hidden');
+      } else {
+        container.classList.remove('hidden');
+        emptyState.classList.add('hidden');
+      }
+
+      listMaint.innerHTML = renderCategoryListHtml(maintNotes, 'maint');
+      listWork.innerHTML = renderCategoryListHtml(workNotes, 'work');
+      listPersonal.innerHTML = renderCategoryListHtml(personalNotes, 'personal');
+
+      updateDateHeader();
+    }
+
+    function renderCategoryListHtml(notes, categoryKey) {
+      if (!notes || notes.length === 0) {
+        return `<p class="text-xs text-slate-400 italic py-1">No items in this category today.</p>`;
+      }
+
+      return notes.map(note => {
+        const isDone = note.done;
+        return `
+          <div class="group relative flex flex-col p-3 rounded-xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200/80 dark:border-slate-700/80 space-y-2 transition">
+            <div class="flex items-start justify-between gap-2">
+              
+              <!-- Checkbox & Note Text (Tap text to edit) -->
+              <div class="flex items-start space-x-2.5 flex-1 min-w-0">
+                <button onclick="toggleNoteDone('${note.id}')" class="mt-0.5 text-base text-slate-400 hover:text-emerald-600 dark:hover:text-emerald-400 transition shrink-0">
+                  <i class="ph-bold ${isDone ? 'ph-check-square text-emerald-600 dark:text-emerald-400' : 'ph-square'}"></i>
+                </button>
+                <div onclick="openEditModal('${note.id}')" class="cursor-pointer select-none">
+                  <p class="text-sm font-medium leading-snug ${isDone ? 'line-through text-slate-400 dark:text-slate-500' : 'text-slate-800 dark:text-slate-100'}">
+                    ${escapeHtml(note.text)}
+                  </p>
+                  <span class="text-[11px] font-semibold text-slate-400 dark:text-slate-500 mt-0.5 inline-block">
+                    ${note.time}
+                  </span>
+                </div>
+              </div>
+
+              <!-- Quick Delete -->
+              <button onclick="deleteNote('${note.id}')" class="text-slate-300 hover:text-red-500 p-1 rounded-md transition shrink-0" title="Delete note">
+                <i class="ph-bold ph-trash text-sm"></i>
+              </button>
+            </div>
+
+            <!-- One-tap Quick Reclassification Chips for Site Walking -->
+            <div class="flex items-center space-x-1.5 pt-1 border-t border-slate-200/60 dark:border-slate-700/50">
+              <span class="text-[10px] text-slate-400 font-medium mr-1">Move:</span>
+              <button onclick="changeCategory('${note.id}', 'maint')" class="px-2 py-0.5 rounded text-[10px] font-semibold transition ${note.category === 'maint' ? 'bg-emerald-600 text-white' : 'bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300 hover:bg-emerald-100'}">
+                Maint
+              </button>
+              <button onclick="changeCategory('${note.id}', 'work')" class="px-2 py-0.5 rounded text-[10px] font-semibold transition ${note.category === 'work' ? 'bg-sky-600 text-white' : 'bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300 hover:bg-sky-100'}">
+                Work
+              </button>
+              <button onclick="changeCategory('${note.id}', 'personal')" class="px-2 py-0.5 rounded text-[10px] font-semibold transition ${note.category === 'personal' ? 'bg-amber-600 text-white' : 'bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300 hover:bg-amber-100'}">
+                Personal
+              </button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function toggleNoteDone(id) {
+      const dayNotes = notesData[currentDateKey];
+      if (!dayNotes) return;
+      const note = dayNotes.find(n => n.id === id);
+      if (note) {
+        note.done = !note.done;
+        saveNotes();
+      }
+    }
+
+    function changeCategory(id, newCat) {
+      const dayNotes = notesData[currentDateKey];
+      if (!dayNotes) return;
+      const note = dayNotes.find(n => n.id === id);
+      if (note && note.category !== newCat) {
+        note.category = newCat;
+        saveNotes();
+        showToast(`Moved to ${getCategoryLabel(newCat)}`, 'info');
+      }
+    }
+
+    function deleteNote(id) {
+      const dayNotes = notesData[currentDateKey];
+      if (!dayNotes) return;
+      notesData[currentDateKey] = dayNotes.filter(n => n.id !== id);
+      saveNotes();
+      showToast('Note deleted', 'info');
+    }
+
+    /* -------------------------------------------------------------
+7. INLINE EDIT MODAL (WALKING INSPECTION)
+    -------------------------------------------------------------- */
+    let activeEditingCat = 'maint';
+
+    function openEditModal(id) {
+      const dayNotes = notesData[currentDateKey];
+      if (!dayNotes) return;
+      const note = dayNotes.find(n => n.id === id);
+      if (!note) return;
+
+      document.getElementById('editNoteId').value = note.id;
+      document.getElementById('editNoteText').value = note.text;
+      setEditCategory(note.category);
+
+      const modal = document.getElementById('editNoteModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeEditModal() {
+      const modal = document.getElementById('editNoteModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function setEditCategory(cat) {
+      activeEditingCat = cat;
+      const bMaint = document.getElementById('catBtnMaint');
+      const bWork = document.getElementById('catBtnWork');
+      const bPersonal = document.getElementById('catBtnPersonal');
+
+      bMaint.className = cat === 'maint' ? 'py-2 text-xs font-bold rounded-lg bg-emerald-600 text-white shadow' : 'py-2 text-xs font-semibold rounded-lg border border-emerald-500/50 bg-emerald-50 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300';
+      bWork.className = cat === 'work' ? 'py-2 text-xs font-bold rounded-lg bg-sky-600 text-white shadow' : 'py-2 text-xs font-semibold rounded-lg border border-sky-500/50 bg-sky-50 text-sky-700 dark:bg-sky-950 dark:text-sky-300';
+      bPersonal.className = cat === 'personal' ? 'py-2 text-xs font-bold rounded-lg bg-amber-600 text-white shadow' : 'py-2 text-xs font-semibold rounded-lg border border-amber-500/50 bg-amber-50 text-amber-700 dark:bg-amber-950 dark:text-amber-300';
+    }
+
+    function saveNoteEdit() {
+      const id = document.getElementById('editNoteId').value;
+      const newText = document.getElementById('editNoteText').value.trim();
+      if (!newText) return;
+
+      const dayNotes = notesData[currentDateKey];
+      if (!dayNotes) return;
+      const note = dayNotes.find(n => n.id === id);
+      if (note) {
+        note.text = newText;
+        note.category = activeEditingCat;
+        saveNotes();
+        closeEditModal();
+        showToast('Changes saved', 'success');
+      }
+    }
+
+    /* -------------------------------------------------------------
+8. DATE NAVIGATION
+    -------------------------------------------------------------- */
+    function changeDay(deltaDays) {
+      currentViewingDate.setDate(currentViewingDate.getDate() + deltaDays);
+      currentDateKey = getFormattedDateKey(currentViewingDate);
+      renderCurrentDayNotes();
+    }
+
+    function goToToday() {
+      currentViewingDate = new Date();
+      currentDateKey = getFormattedDateKey(currentViewingDate);
+      renderCurrentDayNotes();
+    }
+
+    function updateDateHeader() {
+      const dateStr = getFormattedDateReadable(currentViewingDate);
+      document.getElementById('currentDateDisplay').textContent = dateStr;
+      
+      const todayKey = getFormattedDateKey(new Date());
+      const jumpBtn = document.getElementById('todayJumpBtn');
+      if (currentDateKey !== todayKey) {
+        jumpBtn.classList.remove('hidden');
+      } else {
+        jumpBtn.classList.add('hidden');
+      }
+    }
+
+    /* -------------------------------------------------------------
+9. ONENOTE DESK SYNC & EXPORT FORMATTER
+    -------------------------------------------------------------- */
+    function buildOneNoteDigestMarkdown() {
+      const dayNotes = notesData[currentDateKey] || [];
+      const dateTitle = currentViewingDate.toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'short', day: 'numeric' });
+      
+      const maint = dayNotes.filter(n => n.category === 'maint');
+      const work = dayNotes.filter(n => n.category === 'work');
+      const personal = dayNotes.filter(n => n.category === 'personal');
+
+      let digest = `📅 Field Notes - ${dateTitle}\n\n`;
+
+      digest += `🌿 WORK MAINTENANCE (Site Issues)\n`;
+      if (maint.length === 0) {
+        digest += `  (No items logged)\n`;
+      } else {
+        maint.forEach(item => {
+          const box = item.done ? '[x]' : '[ ]';
+          digest += `${box} ${item.time} - ${item.text}\n`;
+        });
+      }
+
+      digest += `\n📋 WORK OTHER (Office & Follow-Ups)\n`;
+      if (work.length === 0) {
+        digest += `  (No items logged)\n`;
+      } else {
+        work.forEach(item => {
+          const box = item.done ? '[x]' : '[ ]';
+          digest += `${box} ${item.time} - ${item.text}\n`;
+        });
+      }
+
+      digest += `\n🏠 PERSONAL\n`;
+      if (personal.length === 0) {
+        digest += `  (No items logged)\n`;
+      } else {
+        personal.forEach(item => {
+          const box = item.done ? '[x]' : '[ ]';
+          digest += `${box} ${item.time} - ${item.text}\n`;
+        });
+      }
+
+      return digest;
+    }
+
+    function copyDayToOneNote() {
+      const digest = buildOneNoteDigestMarkdown();
+      copyToClipboardFallback(digest);
+      showToast('Copied! Ready to paste into OneNote on desktop', 'success');
+    }
+
+    function openOneNoteModal() {
+      const digest = buildOneNoteDigestMarkdown();
+      document.getElementById('onenoteDigestPreview').value = digest;
+      const modal = document.getElementById('onenoteModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeOneNoteModal() {
+      const modal = document.getElementById('onenoteModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function copyModalDigest() {
+      const preview = document.getElementById('onenoteDigestPreview');
+      copyToClipboardFallback(preview.value);
+      showToast('Copied to clipboard!', 'success');
+    }
+
+    function emailDayDigest() {
+      const dateTitle = currentViewingDate.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+      const subject = encodeURIComponent(`Field Notes Digest - ${dateTitle}`);
+      const body = encodeURIComponent(buildOneNoteDigestMarkdown());
+      window.location.href = `mailto:me@onenote.com?subject=${subject}&body=${body}`;
+    }
+
+    function copyToClipboardFallback(text) {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).catch(() => {
+          execCopy(text);
+        });
+      } else {
+        execCopy(text);
+      }
+    }
+
+    function execCopy(text) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.left = '-9999px';
+      document.body.appendChild(ta);
+      ta.focus();
+      ta.select();
+      try {
+        document.execCommand('copy');
+      } catch (err) {}
+      document.body.removeChild(ta);
+    }
+
+    /* -------------------------------------------------------------
+10. ICLOUD FILE IMPORT & AUTO-CLEAR LOGIC
+    -------------------------------------------------------------- */
+    function triggerFilePicker() {
+      document.getElementById('fileImportInput').click();
+    }
+
+    function handleFileImport(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        const content = e.target.result;
+        processDailyNotesFile(content);
+        event.target.value = '';
+      };
+      reader.onerror = function() {
+        showToast('Error reading file', 'error');
+      };
+      reader.readAsText(file);
+    }
+
+    function processDailyNotesFile(rawText) {
+      if (!rawText || !rawText.trim()) {
+        showToast('DailyNotes.txt is empty', 'info');
+        return;
+      }
+
+      const lines = rawText.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+      let importedCount = 0;
+      let duplicateCount = 0;
+      const todayKey = getFormattedDateKey(new Date());
+
+      if (!notesData[todayKey]) {
+        notesData[todayKey] = [];
+      }
+
+      lines.forEach(line => {
+        const cleanHash = line.toLowerCase().replace(/\s+/g, ' ');
+        if (importedHashes.includes(cleanHash)) {
+          duplicateCount++;
+          return;
+        }
+
+        let timestamp = getCurrentTimeDisplay();
+        let noteText = line;
+
+        const dashIndex = line.indexOf(' - ');
+        if (dashIndex !== -1 && dashIndex <= 15) {
+          const potentialTime = line.slice(0, dashIndex).trim();
+          if (/^\d{1,2}:\d{2}\s*(AM|PM|am|pm)?$/i.test(potentialTime)) {
+            timestamp = potentialTime.toUpperCase();
+            noteText = line.slice(dashIndex + 3).trim();
+          }
+        }
+
+        if (!noteText) return;
+
+        noteText = noteText.replace(/log\s+notes?/gi, '').trim();
+        const category = classifyLandscapeNote(noteText);
+
+        const newEntry = {
+          id: 'note-' + Date.now() + '-' + Math.random().toString(36).substr(2, 4),
+          time: timestamp,
+          category: category,
+          text: noteText.charAt(0).toUpperCase() + noteText.slice(1),
+          done: false
+        };
+
+        notesData[todayKey].unshift(newEntry);
+        importedHashes.push(cleanHash);
+        importedCount++;
+      });
+
+      if (importedCount > 0) {
+        saveNotes();
+        saveImportedHashes();
+        goToToday();
+        playAudioChime('success');
+
+        document.getElementById('importModalTitle').textContent = `Imported ${importedCount} New Note${importedCount === 1 ? '' : 's'}!`;
+        document.getElementById('importModalDesc').textContent = duplicateCount > 0 
+          ? `Added ${importedCount} new entries to today's log. Skipped ${duplicateCount} duplicate note(s) already recorded.`
+          : `Added ${importedCount} voice note(s) into your categorized daily sections.`;
+
+        const modal = document.getElementById('postImportModal');
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+      } else {
+        showToast('All notes in file were already imported', 'info');
+      }
+    }
+
+    function downloadCleanDailyNotesFile() {
+      const blob = new Blob([''], { type: 'text/plain;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'DailyNotes.txt';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+
+      closePostImportModal();
+      showToast('Downloaded blank DailyNotes.txt to reset your file', 'success');
+    }
+
+    function closePostImportModal() {
+      const modal = document.getElementById('postImportModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    /* -------------------------------------------------------------
+12. ALL NOTES RAW BUFFER EDITOR (FULL HISTORY EDITING & KEYWORD SEARCH)
+    -------------------------------------------------------------- */
+    let rawSearchMatches = [];
+    let rawCurrentMatchIdx = -1;
+
+    function openRawEditorModal() {
+      const allText = generateFullRawBufferText();
+      const textarea = document.getElementById('rawBufferTextarea');
+      textarea.value = allText;
+      
+      // Reset search inputs on modal open
+      const searchInput = document.getElementById('rawSearchInput');
+      searchInput.value = '';
+      document.getElementById('searchCounter').textContent = '0 of 0';
+      rawSearchMatches = [];
+      rawCurrentMatchIdx = -1;
+
+      const modal = document.getElementById('rawEditorModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeRawEditorModal() {
+      const modal = document.getElementById('rawEditorModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    // Search Engine for Raw Buffer
+    function performRawSearch() {
+      const searchInput = document.getElementById('rawSearchInput');
+      const counter = document.getElementById('searchCounter');
+      const textarea = document.getElementById('rawBufferTextarea');
+      const query = searchInput.value.trim().toLowerCase();
+      const text = textarea.value;
+
+      rawSearchMatches = [];
+      rawCurrentMatchIdx = -1;
+
+      if (!query) {
+        counter.textContent = '0 of 0';
+        return;
+      }
+
+      const lowerText = text.toLowerCase();
+      let index = 0;
+      while ((index = lowerText.indexOf(query, index)) !== -1) {
+        rawSearchMatches.push({ start: index, end: index + query.length });
+        index += query.length;
+      }
+
+      if (rawSearchMatches.length > 0) {
+        rawCurrentMatchIdx = 0;
+        highlightRawMatch();
+      } else {
+        counter.textContent = '0 of 0';
+      }
+    }
+
+    function highlightRawMatch() {
+      if (rawSearchMatches.length === 0 || rawCurrentMatchIdx < 0) return;
+
+      const counter = document.getElementById('searchCounter');
+      const textarea = document.getElementById('rawBufferTextarea');
+      const match = rawSearchMatches[rawCurrentMatchIdx];
+
+      counter.textContent = `${rawCurrentMatchIdx + 1} of ${rawSearchMatches.length}`;
+
+      textarea.focus();
+      textarea.setSelectionRange(match.start, match.end);
+
+      // Scroll textarea to line
+      const fullTextUpToMatch = textarea.value.substring(0, match.start);
+      const lineCount = fullTextUpToMatch.split('\n').length;
+      const approxLineHeight = 18;
+      textarea.scrollTop = Math.max(0, (lineCount - 4) * approxLineHeight);
+    }
+
+    // Bind Search Event Listeners
+    document.addEventListener('DOMContentLoaded', () => {
+      const searchInput = document.getElementById('rawSearchInput');
+      const btnNext = document.getElementById('btnSearchNext');
+      const btnPrev = document.getElementById('btnSearchPrev');
+
+      if (searchInput) searchInput.addEventListener('input', performRawSearch);
+
+      if (btnNext) {
+        btnNext.addEventListener('click', () => {
+          if (rawSearchMatches.length === 0) return;
+          rawCurrentMatchIdx = (rawCurrentMatchIdx + 1) % rawSearchMatches.length;
+          highlightRawMatch();
+        });
+      }
+
+      if (btnPrev) {
+        btnPrev.addEventListener('click', () => {
+          if (rawSearchMatches.length === 0) return;
+          rawCurrentMatchIdx = (rawCurrentMatchIdx - 1 + rawSearchMatches.length) % rawSearchMatches.length;
+          highlightRawMatch();
+        });
+      }
+    });
+
+    function generateFullRawBufferText() {
+      const dateKeys = Object.keys(notesData).sort((a, b) => b.localeCompare(a));
+      if (dateKeys.length === 0) return '';
+
+      const lines = [];
+      dateKeys.forEach(dateKey => {
+        const notes = notesData[dateKey] || [];
+        if (notes.length === 0) return;
+        
+        lines.push(`=== ${dateKey} ===`);
+        notes.forEach(n => {
+          const checkMark = n.done ? '[x] ' : '';
+          lines.push(`${n.time} - ${checkMark}${n.text}`);
+        });
+        lines.push('');
+      });
+
+      return lines.join('\n').trim();
+    }
+
+    function saveAndApplyRawBuffer() {
+      const textarea = document.getElementById('rawBufferTextarea');
+      const rawText = textarea.value;
+
+      const newNotesData = {};
+      const lines = rawText.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+
+      let activeDateKey = getFormattedDateKey(new Date());
+
+      lines.forEach(line => {
+        if (line.startsWith('===') || line.startsWith('#')) {
+          const cleanedHeader = line.replace(/[=#]/g, '').trim();
+          const parsedDate = new Date(cleanedHeader);
+          if (!isNaN(parsedDate.getTime())) {
+            activeDateKey = getFormattedDateKey(parsedDate);
+          } else if (/^\d{4}-\d{2}-\d{2}$/.test(cleanedHeader)) {
+            activeDateKey = cleanedHeader;
+          }
+          if (!newNotesData[activeDateKey]) {
+            newNotesData[activeDateKey] = [];
+          }
+          return;
+        }
+
+        if (!newNotesData[activeDateKey]) {
+          newNotesData[activeDateKey] = [];
+        }
+
+        let timestamp = getCurrentTimeDisplay();
+        let body = line;
+        let isDone = false;
+
+        const dashIndex = line.indexOf(' - ');
+        if (dashIndex !== -1 && dashIndex <= 15) {
+          const potentialTime = line.slice(0, dashIndex).trim();
+          if (/^\d{1,2}:\d{2}\s*(AM|PM|am|pm)?$/i.test(potentialTime)) {
+            timestamp = potentialTime.toUpperCase();
+            body = line.slice(dashIndex + 3).trim();
+          }
+        }
+
+        if (body.startsWith('[x] ') || body.startsWith('[X] ')) {
+          isDone = true;
+          body = body.slice(4).trim();
+        } else if (body.startsWith('[ ] ')) {
+          body = body.slice(4).trim();
+        }
+
+        const category = classifyLandscapeNote(body);
+        newNotesData[activeDateKey].push({
+          id: 'note-' + Date.now() + '-' + Math.random().toString(36).substr(2, 4),
+          time: timestamp,
+          category: category,
+          text: body,
+          done: isDone
+        });
+      });
+
+      notesData = newNotesData;
+      saveNotes();
+      playAudioChime('success');
+      closeRawEditorModal();
+      showToast('All notes buffer updated and re-sorted!', 'success');
+    }
+
+    function clearAllBufferPrompt() {
+      const textarea = document.getElementById('rawBufferTextarea');
+      textarea.value = '';
+      showToast('Buffer cleared. Click Save & Apply to confirm.', 'info');
+    }
+
+    /* -------------------------------------------------------------
+13. DOWNLOAD SELF-CONTAINED HTML APP
+    -------------------------------------------------------------- */
+    function downloadSelfHtmlApp() {
+      const htmlContent = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
+      const blob = new Blob([htmlContent], { type: 'text/html;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'FieldNotes.html';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast('Downloaded FieldNotes.html successfully!', 'success');
+    }
+
+    /* -------------------------------------------------------------
+14. UTILITIES & THEME
+    -------------------------------------------------------------- */
+    function showToast(message, type = 'success') {
+      const toast = document.getElementById('toast');
+      const toastMsg = document.getElementById('toastMsg');
+      const toastIcon = document.getElementById('toastIcon');
+
+      toastMsg.textContent = message;
+      if (type === 'error') {
+        toastIcon.className = 'ph-bold ph-warning-circle text-red-400 text-base';
+      } else if (type === 'info') {
+        toastIcon.className = 'ph-bold ph-info text-sky-400 text-base';
+      } else {
+        toastIcon.className = 'ph-bold ph-check-circle text-emerald-400 text-base';
+      }
+
+      toast.classList.remove('opacity-0', 'pointer-events-none', 'translate-y-4');
+      toast.classList.add('opacity-100', 'translate-y-0');
+
+      setTimeout(() => {
+        toast.classList.add('opacity-0', 'pointer-events-none', 'translate-y-4');
+        toast.classList.remove('opacity-100', 'translate-y-0');
+      }, 2600);
+    }
+
+    function escapeHtml(string) {
+      return String(string)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    // Dark Mode Toggle
+    const themeToggle = document.getElementById('themeToggle');
+    const themeIcon = document.getElementById('themeIcon');
+
+    themeToggle.addEventListener('click', () => {
+      document.documentElement.classList.toggle('dark');
+      const isDark = document.documentElement.classList.contains('dark');
+      themeIcon.className = isDark ? 'ph-bold ph-sun text-lg' : 'ph-bold ph-moon text-lg';
+      localStorage.setItem('landscape_notes_theme', isDark ? 'dark' : 'light');
+    });
+
+    if (localStorage.getItem('landscape_notes_theme') === 'dark' || 
+       (!('landscape_notes_theme' in localStorage) && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+      document.documentElement.classList.add('dark');
+      themeIcon.className = 'ph-bold ph-sun text-lg';
+    }
+
+    // Initial render
+    window.onload = function() {
+      renderCurrentDayNotes();
+    };
+  </script>
+</body>
+</html>
