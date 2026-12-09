@@ -1,0 +1,48 @@
+{
+  "name": "FieldNotes — Landscape & Snow Field Log",
+  "short_name": "FieldNotes",
+  "description": "Offline-first hands-free voice field notes, Columbus GPS site geofencing, Snow Storm cab mode, and 1-tap OneNote export.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#0F3D2E",
+  "theme_color": "#0F3D2E",
+  "categories": ["productivity", "utilities", "business"],
+  "icons": [
+    {
+      "src": "./icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Quick Voice Note",
+      "short_name": "Record",
+      "description": "Start recording a field note immediately",
+      "url": "./?action=record",
+      "icons": [{ "src": "./icons/icon-192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "Snow Storm / Driving Mode",
+      "short_name": "Snow Mode",
+      "description": "Open high-contrast night-cab hands-free mode",
+      "url": "./?action=snow",
+      "icons": [{ "src": "./icons/icon-192.png", "sizes": "192x192" }]
+    }
+  ]
+}
