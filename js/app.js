@@ -193,7 +193,7 @@
     state.gps.status = 'searching';
     renderGpsStatus();
 
-    const onPos = (pos) => {
+    const onPos = async (pos) => {
       const { latitude, longitude, accuracy } = pos.coords;
       state.gps.lat = latitude;
       state.gps.lng = longitude;
@@ -202,6 +202,29 @@
       state.gps.match = Geo.matchGpsToProperty(latitude, longitude, state.properties);
       state.gps.status = 'locked';
       renderGpsStatus();
+
+      // Backfill freshly-imported ?intake= notes that had no spoken property name
+      if (state.pendingGpsBackfillIds && state.pendingGpsBackfillIds.length && state.gps.match?.property) {
+        const ids = state.pendingGpsBackfillIds.splice(0);
+        const prop = state.gps.match.property;
+        const src = state.gps.match.method === 'polygon' ? 'gps-polygon' : 'gps-pin';
+        let updated = 0;
+        for (const id of ids) {
+          const note = state.notes.find((n) => n.id === id);
+          if (note && !note.propertyId) {
+            note.propertyId = prop.id;
+            note.propertyName = prop.name;
+            note.propertySource = src;
+            note.gps = { lat: latitude, lng: longitude, accuracy: state.gps.accuracy };
+            await DB.saveNote(note);
+            updated++;
+          }
+        }
+        if (updated > 0) {
+          renderAllViews();
+          scheduleAutoSync();
+        }
+      }
     };
 
     const onErr = () => {
@@ -1114,8 +1137,12 @@
     const links = [
       { label: 'Instant Voice Record', url: `${base}?action=record` },
       { label: 'Snow Storm / Driving Mode', url: `${base}?action=snow` },
-      { label: 'iOS Shortcut Text Intake', url: `${base}?intake=Easton%20Town%20Center%20salt%20walkways` }
+      { label: 'Multi-Line Queue Intake (Auto-Dedupes)', url: `${base}?intake=` },
+      { label: 'Auto-Cleared File Intake (No Dedupe)', url: `${base}?dedupe=0&intake=` }
     ];
+    const historyCount = Array.isArray(state.settings.importedIntakeHistory)
+      ? state.settings.importedIntakeHistory.length
+      : 0;
     $('deepLinksBox').innerHTML = links.map((l) => `
       <div class="toggle-row" style="padding:8px 10px;">
         <div style="min-width:0;overflow:hidden;">
@@ -1124,27 +1151,135 @@
         </div>
         <button type="button" class="btn btn-secondary btn-sm" data-copy-text="${esc(l.url)}">Copy</button>
       </div>
-    `).join('');
+    `).join('') + `
+      <div class="toggle-row" style="padding:8px 10px;">
+        <div>
+          <div style="font-weight:700;font-size:12.5px;">Queue Deduplication Memory</div>
+          <div class="field-help">${historyCount} previously imported queue line${historyCount === 1 ? '' : 's'} remembered (14-day window)</div>
+        </div>
+        <button type="button" id="resetIntakeHistoryBtn" class="btn btn-secondary btn-sm">Clear Memory</button>
+      </div>
+    `;
+    const resetBtn = $('resetIntakeHistoryBtn');
+    if (resetBtn) {
+      resetBtn.addEventListener('click', async () => {
+        state.settings.importedIntakeHistory = [];
+        await DB.saveSetting('importedIntakeHistory', []);
+        renderDeepLinksGuide();
+        showToast('Cleared queue deduplication memory');
+      });
+    }
   }
 
   /* ---------- URL Deep-Links (?action=record, ?action=snow, ?intake=TEXT) ---------- */
+  const QUEUE_TITLE_IGNORELIST = new Set([
+    'fieldnotes queue',
+    'fieldnotesqueue',
+    'field notes queue',
+    'truck notes',
+    'daily notes',
+    'dailynotes'
+  ]);
+
+  function splitIntakeLines(rawIntake) {
+    return String(rawIntake || '')
+      .split(/\r?\n/)
+      .map((line) => line.replace(/^[\s\-*•☐☑✓]+/, '').trim())
+      .filter((line) => {
+        if (!line) return false;
+        const norm = Geo.normalizeForMatch(line);
+        if (!norm || QUEUE_TITLE_IGNORELIST.has(norm)) return false;
+        return true;
+      });
+  }
+
   async function handleUrlDeepLinks() {
     const params = new URLSearchParams(window.location.search);
     const action = (params.get('action') || '').toLowerCase();
     const intake = params.get('intake');
+    const dedupeEnabled = params.get('dedupe') !== '0';
 
     if (intake && intake.trim()) {
-      const saved = await createAndSaveNote({
-        rawText: intake.trim(),
-        timestamp: new Date(),
-        source: 'intake'
-      });
-      if (saved) {
-        state.selectedDate = saved.dateKey;
-        state.highlightNoteId = saved.id;
-        renderAllViews();
-        showToast(`Intake saved to ${Data.CATEGORIES[saved.category]?.label}${saved.propertyName ? ` · ${saved.propertyName}` : ''}`, 3400);
+      const lines = splitIntakeLines(intake);
+      const nowMs = Date.now();
+      const FOURTEEN_DAYS_MS = 14 * 24 * 60 * 60 * 1000;
+
+      // Load & prune rolling 14-day queue import history for occurrence-aware deduplication
+      let history = Array.isArray(state.settings.importedIntakeHistory)
+        ? state.settings.importedIntakeHistory.filter((item) => item && item.key && (nowMs - Number(item.at || 0)) < FOURTEEN_DAYS_MS)
+        : [];
+
+      const priorCounts = new Map();
+      for (const item of history) {
+        priorCounts.set(item.key, (priorCounts.get(item.key) || 0) + 1);
       }
+
+      const batchSeen = new Map();
+      const newlySaved = [];
+      let skippedCount = 0;
+
+      for (let i = 0; i < lines.length; i++) {
+        const rawLine = lines[i];
+        const cleaned = Geo.cleanNoteText(rawLine, {
+          startTrigger: state.settings.startTrigger,
+          stopTrigger: state.settings.stopTrigger,
+          stripFillers: state.settings.stripFillers,
+          dictionary: state.settings.customDictionary
+        });
+        if (!cleaned) continue;
+
+        const key = Geo.normalizeForMatch(cleaned);
+        const occNum = (batchSeen.get(key) || 0) + 1;
+        batchSeen.set(key, occNum);
+
+        if (dedupeEnabled && occNum <= (priorCounts.get(key) || 0)) {
+          skippedCount++;
+          continue;
+        }
+
+        const saved = await createAndSaveNote({
+          rawText: cleaned,
+          timestamp: new Date(nowMs + newlySaved.length * 1000),
+          source: 'intake',
+          skipClean: true
+        });
+        if (saved) {
+          newlySaved.push(saved);
+          if (dedupeEnabled && key) {
+            history.push({ key, at: nowMs });
+          }
+        }
+      }
+
+      if (dedupeEnabled) {
+        if (history.length > 500) history = history.slice(-500);
+        state.settings.importedIntakeHistory = history;
+        await DB.saveSetting('importedIntakeHistory', history);
+      }
+
+      if (newlySaved.length) {
+        const latest = newlySaved[newlySaved.length - 1];
+        state.selectedDate = latest.dateKey;
+        state.highlightNoteId = latest.id;
+
+        // Allow GPS to backfill untagged notes for 8s on cold launch
+        const untaggedIds = newlySaved.filter((n) => !n.propertyId).map((n) => n.id);
+        if (untaggedIds.length && state.gps.lat === null && state.settings.gpsEnabled) {
+          state.pendingGpsBackfillIds = untaggedIds;
+          setTimeout(() => { state.pendingGpsBackfillIds = []; }, 8000);
+        }
+
+        renderAllViews();
+        if (newlySaved.length === 1 && skippedCount === 0) {
+          showToast(`Intake saved to ${Data.CATEGORIES[latest.category]?.label}${latest.propertyName ? ` · ${latest.propertyName}` : ''}`, 3400);
+        } else {
+          const skipMsg = skippedCount ? ` (skipped ${skippedCount} already imported)` : '';
+          showToast(`Imported ${newlySaved.length} new note${newlySaved.length === 1 ? '' : 's'}${skipMsg}`, 3800);
+        }
+      } else if (skippedCount > 0) {
+        showToast(`All ${skippedCount} queued note${skippedCount === 1 ? '' : 's'} were already imported`, 3400);
+      }
+
       // Clean URL so refresh doesn't re-import
       window.history.replaceState({}, document.title, window.location.pathname);
       return;
